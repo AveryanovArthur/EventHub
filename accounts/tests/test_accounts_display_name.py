@@ -69,4 +69,5 @@ def test_display_name_does_not_change_role_password_or_leak_hash(client, db):
     assert list(UserRoleAssignment.objects.values_list('role', flat=True)) == ['Attendee']
     login = post(client, LOGIN_URL, {'email': 'student14@example.com', 'password': PASSWORD})
     assert login.status_code == 200
-    assert login.json()['display_name'] == 'Ksu'
+    assert 'access_token' in login.json()
+    assert User.objects.get(email='student14@example.com').display_name == 'Ksu'

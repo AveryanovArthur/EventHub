@@ -2,6 +2,7 @@ import os
 
 os.environ.setdefault('SECRET_KEY', 'test-only-secret-key')
 os.environ.setdefault('GEOCODING_API_KEY', 'test-geocoding-key')
+os.environ.setdefault('JWT_SECRET', 'test-only-jwt-secret-key-that-is-long-enough-for-every-hmac-algorithm-0123456789')
 os.environ['DATABASE_URL'] = 'sqlite://:memory:'
 
 from .base import *

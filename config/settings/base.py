@@ -54,6 +54,10 @@ def build_spectacular_settings():
         'DESCRIPTION': description,
         'VERSION': version,
         'SERVE_INCLUDE_SCHEMA': False,
+        'POSTPROCESSING_HOOKS': [
+            'drf_spectacular.hooks.postprocess_schema_enums',
+            'accounts.schema.mark_public_operations',
+        ],
     }
 
 
@@ -138,6 +142,7 @@ MAILERS = {
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'EXCEPTION_HANDLER': 'events.exceptions_handler.custom_exception_handler',
+    'DEFAULT_AUTHENTICATION_CLASSES': ['accounts.authentication.JWTAuthentication'],
 }
 
 SPECTACULAR_SETTINGS = build_spectacular_settings()
@@ -200,3 +205,29 @@ CACHES = {
 }
 
 PASSWORD_HASH_ROUNDS = 12
+
+
+def build_jwt_settings():
+    secret = env('JWT_SECRET', default='').strip()
+    if len(secret.encode('utf-8')) < 32:
+        raise ImproperlyConfigured(
+            'JWT_SECRET must contain at least 32 UTF-8 bytes. Supply a random secret outside source control.'
+        )
+
+    issuer = env('JWT_ISSUER', default='eventhub').strip()
+    if not issuer:
+        raise ImproperlyConfigured('JWT_ISSUER is required.')
+
+    expiry_minutes = env.int('JWT_EXPIRY_MINUTES', default=15)
+    if not 1 <= expiry_minutes <= 60:
+        raise ImproperlyConfigured('JWT_EXPIRY_MINUTES must be between 1 and 60.')
+
+    return {
+        'SECRET': secret,
+        'ISSUER': issuer,
+        'EXPIRY_MINUTES': expiry_minutes,
+        'ALGORITHM': 'HS256',
+    }
+
+
+JWT = build_jwt_settings()

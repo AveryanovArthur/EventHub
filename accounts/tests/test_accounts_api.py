@@ -144,16 +144,15 @@ def test_role_cannot_be_assigned_twice(db):
         UserRoleAssignment.objects.create(user=user, role=UserRole.ATTENDEE)
 
 
-def test_login_returns_profile_for_correct_password(client, db):
+def test_login_returns_access_token_for_correct_password(client, db):
     post(client, REGISTER_URL, register_payload())
 
     response = post(client, LOGIN_URL, {'email': ' STUDENT14@Example.com ', 'password': PASSWORD})
 
     assert response.status_code == 200
     body = response.json()
-    assert body['email'] == 'student14@example.com'
-    assert body['roles'] == ['Attendee']
-    assert 'password_hash' not in body
+    assert set(body) == {'access_token', 'expires_in'}
+    assert body['access_token']
 
 
 def test_wrong_password_and_unknown_email_give_identical_401(client, db):

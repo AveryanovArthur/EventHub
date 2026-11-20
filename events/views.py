@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from . import background
 from . import geocoding
 from . import queries
+from accounts.permissions import AuthenticatedOnPostMixin
 from .models import Resource
 from .serializers import (
     ResourceListSerializer,
@@ -41,7 +42,7 @@ def read_pagination(query_params):
     return page, page_size
 
 
-class ResourceListView(APIView):
+class ResourceListView(AuthenticatedOnPostMixin, APIView):
     @extend_schema(
         summary="Отримати список ресурсів",
         description="Повертає відфільтрований список ресурсів із підтримкою пагінації, сортування та пошуку.",
@@ -82,7 +83,7 @@ class ResourceListView(APIView):
         summary="Створити ресурс",
         description="Створює ресурс і намагається отримати координати адреси через зовнішнє геокодування. Якщо сервіс недоступний, ресурс зберігається без координат.",
         request=ResourceWriteSerializer,
-        responses={201: ResourceDetailSerializer, 400: dict}
+        responses={201: ResourceDetailSerializer, 400: dict, 401: dict}
     )
     def post(self, request):
         serializer = ResourceWriteSerializer(data=request.data)
@@ -169,7 +170,7 @@ class ResourceCoverView(APIView):
             resource.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-class ResourceBookingListCreateView(APIView):
+class ResourceBookingListCreateView(AuthenticatedOnPostMixin, APIView):
     @extend_schema(
         summary="Отримати список броней ресурсу",
         description="Повертає список усіх бронювань для конкретного ресурсу.",
@@ -185,7 +186,7 @@ class ResourceBookingListCreateView(APIView):
         summary="Створити бронювання",
         description="Створює бронювання та ставить підтвердження у фонову чергу. Повертає job_id для перевірки стану.",
         request=CreateBookingSerializer,
-        responses={201: CreateBookingResponseSerializer, 400: dict}
+        responses={201: CreateBookingResponseSerializer, 400: dict, 401: dict}
     )
     def post(self, request, resource_id):
         resource = get_object_or_404(Resource, pk=resource_id)

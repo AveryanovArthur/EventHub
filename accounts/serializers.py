@@ -46,3 +46,14 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_display_name(self, user):
         return user.display_name or f'{user.first_name} {user.last_name}'
+
+
+class TokenSerializer(serializers.Serializer):
+    access_token = serializers.CharField()
+    expires_in = serializers.IntegerField()
+
+
+class CurrentUserSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    email = serializers.EmailField()
+    roles = serializers.ListField(child=serializers.CharField())
