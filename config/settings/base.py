@@ -231,3 +231,5 @@ def build_jwt_settings():
 
 
 JWT = build_jwt_settings()
+
+REFRESH_TOKEN_LIFETIME_DAYS = 30

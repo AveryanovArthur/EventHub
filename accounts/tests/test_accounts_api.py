@@ -151,7 +151,7 @@ def test_login_returns_access_token_for_correct_password(client, db):
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {'access_token', 'expires_in'}
+    assert set(body) == {'access_token', 'refresh_token', 'expires_in'}
     assert body['access_token']
 
 
