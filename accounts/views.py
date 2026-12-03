@@ -7,6 +7,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services
+from .models import UserRole
+from .permissions import CanManageUserRoles, MethodPermissionsMixin
 from .serializers import (
     CurrentUserSerializer,
     LoginSerializer,
@@ -40,7 +42,7 @@ class LoginView(APIView):
 
     @extend_schema(
         summary="Отримати пару токенів",
-        description="Перевіряє email і пароль та видає короткочасний JWT access token і одноразовий refresh token.",
+        description="Перевіряє email і пароль та видає короткочасний JWT access token (з ролями й дозволами) і одноразовий refresh token.",
         request=LoginSerializer,
         responses={200: TokenSerializer, 400: dict, 401: dict}
     )
@@ -60,7 +62,7 @@ class RefreshView(APIView):
 
     @extend_schema(
         summary="Оновити пару токенів",
-        description="Обмінює чинний refresh token на нову пару. Старий refresh token відкликається. Access token не потрібен.",
+        description="Обмінює чинний refresh token на нову пару з актуальними ролями й дозволами. Старий refresh token відкликається. Access token не потрібен.",
         request=RefreshTokenSerializer,
         responses={200: TokenSerializer, 400: dict, 401: dict}
     )
@@ -96,9 +98,45 @@ class MeView(APIView):
 
     @extend_schema(
         summary="Поточний користувач",
-        description="Повертає дані з перевіреного JWT без звернення до БД.",
+        description="Повертає ролі й дозволи з перевіреного JWT без звернення до БД.",
         responses={200: CurrentUserSerializer, 401: dict}
     )
     def get(self, request):
         user = request.user
-        return Response({'id': user.id, 'email': user.email, 'roles': list(user.roles)})
+        return Response({
+            'id': user.id,
+            'email': user.email,
+            'roles': list(user.roles),
+            'authorities': list(user.authorities),
+        })
+
+
+class UserRoleView(MethodPermissionsMixin, APIView):
+    method_permissions = {'PUT': [CanManageUserRoles], 'DELETE': [CanManageUserRoles]}
+
+    @extend_schema(
+        summary="Надати роль Organizer",
+        description="Лише адміністратор. Операція ідемпотентна. Керувати можна лише роллю Organizer.",
+        request=None,
+        responses={204: None, 400: dict, 401: dict, 403: dict, 404: dict}
+    )
+    def put(self, request, user_id, role):
+        return self._set(request, user_id, role, True)
+
+    @extend_schema(
+        summary="Відкликати роль Organizer",
+        description="Лише адміністратор. Видаляє тільки призначення Organizer. Уже видані JWT діють до завершення строку.",
+        request=None,
+        responses={204: None, 400: dict, 401: dict, 403: dict, 404: dict}
+    )
+    def delete(self, request, user_id, role):
+        return self._set(request, user_id, role, False)
+
+    def _set(self, request, user_id, role, granted):
+        if role != UserRole.ORGANIZER.value:
+            return Response(
+                {'detail': 'Only Organizer membership can be managed through this API.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        services.set_organizer(request.user, user_id, granted)
+        return Response(status=status.HTTP_204_NO_CONTENT)

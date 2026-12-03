@@ -57,6 +57,7 @@ class CurrentUserSerializer(serializers.Serializer):
     id = serializers.CharField()
     email = serializers.EmailField()
     roles = serializers.ListField(child=serializers.CharField())
+    authorities = serializers.ListField(child=serializers.CharField())
 
 class RefreshTokenSerializer(serializers.Serializer):
     refresh_token = serializers.CharField(max_length=256, trim_whitespace=False)

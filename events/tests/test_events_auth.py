@@ -106,7 +106,7 @@ def test_unknown_resource_for_booking_with_token_returns_404(client, db):
     assert post(client, '/api/resources/99999/bookings/', booking_payload()).status_code == 404
 
 
-def test_reading_stays_public(anonymous_client, resource):
+def test_reading_resources_stays_public_but_bookings_need_authentication(anonymous_client, resource):
     assert anonymous_client.get('/api/resources/').status_code == 200
     assert anonymous_client.get(f'/api/resources/{resource.id}/').status_code == 200
-    assert anonymous_client.get(f'/api/resources/{resource.id}/bookings/').status_code == 200
+    assert anonymous_client.get(f'/api/resources/{resource.id}/bookings/').status_code == 401

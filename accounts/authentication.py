@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass
 
 import jwt
@@ -6,13 +7,40 @@ from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework import authentication, exceptions
 
 
+def as_list(value):
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return []
+
+
 @dataclass(frozen=True)
 class AuthenticatedUser:
     id: str
     email: str
     roles: tuple
+    authorities: tuple = ()
     is_authenticated: bool = True
     is_anonymous: bool = False
+
+    @property
+    def user_id(self):
+        return uuid.UUID(self.id)
+
+    def has(self, authority):
+        return str(authority) in self.authorities
+
+    def owns(self, owner_id):
+        return owner_id is not None and owner_id == self.user_id
+
+    def require(self, authority):
+        if not self.has(authority):
+            raise exceptions.PermissionDenied('The required authority is missing.')
+
+    def require_owner_or_any(self, owner_id, own, any_authority):
+        if not self.has(any_authority) and not (self.has(own) and self.owns(owner_id)):
+            raise exceptions.PermissionDenied('You do not have permission for this resource.')
 
 
 class JWTAuthentication(authentication.BaseAuthentication):
@@ -43,10 +71,19 @@ class JWTAuthentication(authentication.BaseAuthentication):
         except jwt.PyJWTError:
             raise exceptions.AuthenticationFailed('Invalid or expired token.')
 
-        roles = claims.get('role', [])
-        if isinstance(roles, str):
-            roles = [roles]
-        user = AuthenticatedUser(id=str(claims['sub']), email=str(claims['email']), roles=tuple(roles))
+        try:
+            subject = uuid.UUID(str(claims['sub']))
+        except ValueError:
+            raise exceptions.AuthenticationFailed('Invalid or expired token.')
+        if subject.int == 0:
+            raise exceptions.AuthenticationFailed('Invalid or expired token.')
+
+        user = AuthenticatedUser(
+            id=str(subject),
+            email=str(claims['email']),
+            roles=tuple(as_list(claims.get('role', []))),
+            authorities=tuple(as_list(claims.get('authority', []))),
+        )
         return user, token
 
     def authenticate_header(self, request):

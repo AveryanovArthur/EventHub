@@ -12,6 +12,10 @@ from .models import RefreshToken, User, UserRole, UserRoleAssignment
 from .passwords import dummy_password_hash, hash_password, verify_password
 from .tokens import generate_access_token
 
+from rest_framework.exceptions import NotFound
+
+from .authorities import Authority
+
 
 def normalize_email(email):
     return email.strip().lower()
@@ -112,3 +116,18 @@ def revoke_refresh_token(user_id, raw_token):
         user_id=user_id,
         is_revoked=False,
     ).update(is_revoked=True)
+
+
+def get_account(user_id):
+    return User.objects.prefetch_related('roles').filter(pk=user_id).first()
+
+
+def set_organizer(actor, user_id, granted):
+    actor.require(Authority.USERS_ROLES_MANAGE)
+    user = get_account(user_id)
+    if user is None:
+        raise NotFound('The user does not exist.')
+    if granted:
+        UserRoleAssignment.objects.get_or_create(user=user, role=UserRole.ORGANIZER)
+    else:
+        UserRoleAssignment.objects.filter(user=user, role=UserRole.ORGANIZER).delete()

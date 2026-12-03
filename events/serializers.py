@@ -1,4 +1,5 @@
 from django.conf import settings
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from django.utils import timezone
 from .models import Resource, Booking, ResourceType
@@ -9,16 +10,14 @@ ALLOWED_COVER_CONTENT_TYPES = ('image/jpeg', 'image/png', 'image/jpg')
 class BookingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Booking
-        fields = ['id', 'resource', 'client_name', 'client_email', 'start_time', 'end_time', 'status', 'created_at']
-        read_only_fields = ['id', 'created_at', 'status']
+        fields = ['id', 'resource', 'user', 'client_name', 'client_email', 'start_time', 'end_time', 'status', 'created_at']
+        read_only_fields = ['id', 'user', 'created_at', 'status']
 
 class CreateBookingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Booking
-        fields = ['client_name', 'client_email', 'start_time', 'end_time']
+        fields = ['start_time', 'end_time']
         extra_kwargs = {
-            'client_name': {'help_text': 'Повне ім`я клієнта, що бронює ресурс.'},
-            'client_email': {'help_text': 'Електронна пошта для сповіщень.'},
             'start_time': {'help_text': 'Дата та час початку бронювання (UTC).'},
             'end_time': {'help_text': 'Дата та час завершення бронювання (UTC).'},
         }
@@ -54,11 +53,15 @@ class ResourceListSerializer(serializers.ModelSerializer):
 
 class ResourceDetailSerializer(serializers.ModelSerializer):
     resource_type_name = serializers.CharField(source='resource_type.name', read_only=True)
-    bookings = BookingSerializer(many=True, read_only=True)
+    booking_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Resource
-        fields = ['id', 'name', 'description', 'price_per_hour', 'resource_type', 'resource_type_name', 'address', 'latitude', 'longitude', 'cover_image', 'created_at', 'bookings']
+        fields = ['id', 'name', 'description', 'price_per_hour', 'resource_type', 'resource_type_name', 'address', 'latitude', 'longitude', 'cover_image', 'created_at', 'booking_count']
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_booking_count(self, resource):
+        return resource.bookings.count()
 
 class ResourceWriteSerializer(serializers.ModelSerializer):
     class Meta:

@@ -166,6 +166,7 @@ def test_me_returns_identity_from_valid_token(client, db):
         'id': str(User.objects.get(email=EMAIL).id),
         'email': EMAIL,
         'roles': ['Attendee'],
+        'authorities': ['BookingsCreateOwn', 'BookingsReadOwn'],
     }
 
 
@@ -229,13 +230,26 @@ def test_openapi_marks_only_protected_operations(db):
 
     schema = SchemaGenerator().get_schema(request=None, public=True)
     paths = schema['paths']
+    detail_path = next(
+        path for path in paths
+        if path.startswith('/api/resources/{') and path.endswith('}/') and path.count('/') == 4
+    )
+    cover_path = next(path for path in paths if path.endswith('/cover/'))
+    bookings_path = '/api/resources/{resource_id}/bookings/'
+    secured = [{'Bearer': []}]
 
     assert schema['components']['securitySchemes']['Bearer']['scheme'] == 'bearer'
-    assert paths[RESOURCES_URL]['post']['security'] == [{'Bearer': []}]
+    assert paths[RESOURCES_URL]['post']['security'] == secured
     assert not paths[RESOURCES_URL]['get'].get('security')
-    assert paths['/api/resources/{resource_id}/bookings/']['post']['security'] == [{'Bearer': []}]
-    assert not paths['/api/resources/{resource_id}/bookings/']['get'].get('security')
-    assert paths[ME_URL]['get']['security'] == [{'Bearer': []}]
+    assert not paths[detail_path]['get'].get('security')
+    assert paths[detail_path]['put']['security'] == secured
+    assert paths[detail_path]['delete']['security'] == secured
+    assert paths[cover_path]['post']['security'] == secured
+    assert paths[cover_path]['delete']['security'] == secured
+    assert paths[bookings_path]['get']['security'] == secured
+    assert paths[bookings_path]['post']['security'] == secured
+    assert paths[ME_URL]['get']['security'] == secured
     assert not paths[LOGIN_URL]['post'].get('security')
     assert not paths[REGISTER_URL]['post'].get('security')
     assert '401' in paths[RESOURCES_URL]['post']['responses']
+    assert '403' in paths[RESOURCES_URL]['post']['responses']
